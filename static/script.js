@@ -394,6 +394,76 @@ function getSessionId() {
     return sessionId;
 }
 
+// Show chat history
+async function showHistory() {
+    try {
+        const response = await fetch('/api/history');
+        if (!response.ok) {
+            throw new Error('Failed to fetch history');
+        }
+        const data = await response.json();
+        const history = data.history;
+
+        if (history.length === 0) {
+            addMessage('📜 No chat history available yet.', 'bot');
+            return;
+        }
+
+        // Create a structured history display
+        const chatbox = document.getElementById('chatbox');
+        const historyContainer = document.createElement('div');
+        historyContainer.className = 'history-container';
+
+        const historyHeader = document.createElement('div');
+        historyHeader.className = 'history-header';
+        historyHeader.innerHTML = `
+            <h3>📜 Chat History</h3>
+            <span class="history-count">${history.length} conversations</span>
+        `;
+        historyContainer.appendChild(historyHeader);
+
+        const historyList = document.createElement('div');
+        historyList.className = 'history-list';
+
+        history.forEach((entry, index) => {
+            const historyItem = document.createElement('div');
+            historyItem.className = 'history-item';
+
+            const timestamp = new Date(entry.timestamp).toLocaleString();
+            const userMessage = entry.user.length > 50 ? entry.user.substring(0, 50) + '...' : entry.user;
+            const botMessage = entry.bot.length > 100 ? entry.bot.substring(0, 100) + '...' : entry.bot;
+
+            historyItem.innerHTML = `
+                <div class="history-timestamp">${timestamp}</div>
+                <div class="history-conversation">
+                    <div class="history-user">
+                        <span class="history-label">👤 You:</span>
+                        <span class="history-text">${userMessage}</span>
+                    </div>
+                    <div class="history-bot">
+                        <span class="history-label">🤖 Bot:</span>
+                        <span class="history-text">${botMessage}</span>
+                    </div>
+                </div>
+            `;
+
+            historyList.appendChild(historyItem);
+        });
+
+        historyContainer.appendChild(historyList);
+
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'message bot';
+        messageDiv.appendChild(historyContainer);
+        chatbox.appendChild(messageDiv);
+        chatbox.scrollTop = chatbox.scrollHeight;
+
+    } catch (error) {
+        console.error('Error fetching history:', error);
+        showError('Failed to load chat history.');
+    }
+}
+
 // Keyboard shortcuts
 document.addEventListener('keydown', (e) => {
     // Ctrl/Cmd + Enter to send
@@ -415,4 +485,8 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         sendMessage();
     });
+
+    // History button
+    const historyBtn = document.getElementById('history-btn');
+    historyBtn.addEventListener('click', showHistory);
 });

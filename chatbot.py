@@ -3,6 +3,10 @@ import os
 import re
 
 import pandas as pd
+import google.generativeai as genai
+
+# Configure Gemini API
+genai.configure(api_key="AIzaSyDl-yK5ErNe9G487KXjjBtE54hs2AusA40")
 
 
 DATASET_CANDIDATES = [
@@ -49,6 +53,9 @@ DISPLAY_FIELDS = [
     ("Contact", "contact"),
     ("UG CGPA", "UG CGPA"),
     ("PG CGPA", "PG CGPA"),
+
+
+
     ("10th Percentage", "tenthPercentage"),
     ("12th Percentage", "twelfthPercentage"),
     ("Standing Arrears", "Standing Arrears"),
@@ -66,12 +73,37 @@ NUMERIC_METRICS = [
 
 
 class NCM_Bot:
-    def __init__(self):
+    def __init__(self, chat_history=None):
         print("[INFO] Initializing NCM Student Bot...")
         self.df = self._load_dataset()
+        self.chat_history = chat_history or []
 
         if self.df is not None:
             print(f"[INFO] Loaded {len(self.df)} student records.")
+
+        # Initialize Gemini model
+        self.model = genai.GenerativeModel('gemini-1.5-flash-latest')
+
+    def _correct_grammar(self, text):
+        """Correct grammatical mistakes in the text using Gemini."""
+        try:
+            prompt = f"Correct any grammatical mistakes in the following text, but keep the meaning the same. If there are no mistakes, return the text as is: '{text}'"
+            response = self.model.generate_content(prompt)
+            corrected = response.text.strip()
+            return corrected if corrected else text
+        except Exception as e:
+            print(f"[ERROR] Grammar correction failed: {e}")
+            return text
+
+    def _generate_ai_response(self, query):
+        """Generate a general AI response for unmatched queries."""
+        try:
+            prompt = f"Answer the following question helpfully and concisely: {query}"
+            response = self.model.generate_content(prompt)
+            return response.text.strip()
+        except Exception as e:
+            print(f"[ERROR] AI response generation failed: {e}")
+            return "I'm sorry, I couldn't generate a response right now."
 
     def _load_dataset(self):
         for dataset_path in DATASET_CANDIDATES:
@@ -300,6 +332,12 @@ class NCM_Bot:
             "💰 **Arrears Information:**\n"
             "• 'students with arrears'\n"
             "• 'list students with history of arrears'\n\n"
+            "🤖 **AI Features:**\n"
+            "• Ask general questions - I'll use AI to answer\n"
+            "• Automatic grammar correction for queries\n"
+            "• Explanations and general assistance\n\n"
+            "📜 **History:**\n"
+            "• 'show history' - View recent chat history\n\n"
             "⌨️ **Keyboard Shortcuts:**\n"
             "• Ctrl+Enter - Send message\n"
             "• Escape - Clear input\n\n"
@@ -307,8 +345,9 @@ class NCM_Bot:
             "• Use partial names for fuzzy search\n"
             "• Try different variations of queries\n"
             "• Charts show visual rankings\n"
-            "• Student cards display complete details\n\n"
-            "❓ **Need Help?** Just ask me anything about students!"
+            "• Student cards display complete details\n"
+            "• For non-student questions, AI will help!\n\n"
+            "❓ **Need Help?** Just ask me anything!"
         )
 
     def _summary_response(self):
@@ -324,9 +363,15 @@ class NCM_Bot:
             arrears_count = int((self.df["Standing Arrears"].fillna(0) > 0).sum())
             lines.append(f"🚨 Students with standing arrears: {arrears_count}")
 
-        return "\n".join(lines)
+    def _history_response(self):
+        if not self.chat_history:
+            return "📜 No chat history available yet."
 
-    def _department_response(self, query_lower):
+        lines = ["📜 **Recent Chat History:**\n"]
+        for entry in self.chat_history[-10:]:  # Last 10
+            lines.append(f"👤 **You:** {entry['user']}")
+            lines.append(f"🤖 **Bot:** {entry['bot'][:200]}{'...' if len(entry['bot']) > 200 else ''}\n")
+        return "\n".join(lines)
         for column, label in [("department", "department"), ("course", "course"), ("batch", "batch")]:
             value = self._match_category_value(query_lower, column)
             if not value:
@@ -441,7 +486,12 @@ class NCM_Bot:
         if self.df is None:
             return "I cannot access the student dataset right now. Please try again later."
 
-        query_lower = query.lower().strip()
+        # Correct grammatical mistakes in the query
+        corrected_query = self._correct_grammar(query)
+        if corrected_query != query:
+            print(f"[INFO] Corrected query: '{query}' -> '{corrected_query}'")
+
+        query_lower = corrected_query.lower().strip()
         clean_q = query_lower.strip(" ?!.,;\n")
         clean_words = set(self._tokenize(clean_q))
 
@@ -454,18 +504,28 @@ class NCM_Bot:
             return (
                 "👋 Hello! I am the NCM Student Assistant for Nehru College of Management. "
                 "I can help you with student information, rankings, summaries, and analytics.\n\n"
+                "🤖 **New AI Features:**\n"
+                "• Automatic grammar correction for your queries\n"
+                "• General AI assistance for any questions\n"
+                "• Smart responses using Google's Gemini AI\n"
+                "• Chat history: 'show history'\n\n"
                 "💡 **Quick Start:**\n"
                 "• Search by student name or roll number\n"
                 "• View rankings: 'top 5 ug cgpa'\n"
                 "• Get summaries: 'summary'\n"
                 "• Check arrears: 'students with arrears'\n"
-                "• Filter by department: 'students in computer science'\n\n"
+                "• Filter by department: 'students in computer science'\n"
+                "• Ask anything: 'Explain how AI works'\n\n"
                 "Type 'help' for more commands!"
             )
 
         # Enhanced help
         if clean_words.intersection({"help", "commands", "examples", "what can you do"}):
             return self._help_response()
+
+        # Show chat history
+        if "history" in clean_words and clean_words.intersection({"show", "view", "get"}):
+            return self._history_response()
 
         # Enhanced summary with more details
         if "summary" in clean_words or "overview" in clean_words or "total students" in query_lower or "how many students" in query_lower:
@@ -493,33 +553,9 @@ class NCM_Bot:
         if student_row is not None:
             return self._format_student_details(student_row)
 
-        # Enhanced fallback responses
-        if len(query.split()) <= 2:
-            return (
-                f"I couldn't find any information for '{query}'. "
-                "Try searching by:\n"
-                "• Full name (e.g., 'John Smith')\n"
-                "• Roll number (e.g., 'CS001')\n"
-                "• Email address\n"
-                "• Phone number\n\n"
-                "Or try commands like 'summary', 'top 5 ug cgpa', or 'help'."
-            )
-
-        return (
-            "I couldn't understand your query. Here are some examples:\n\n"
-            "📊 **Analytics:**\n"
-            "• 'summary' - Overview of all students\n"
-            "• 'top 5 ug cgpa' - Best performers\n"
-            "• 'lowest 3 standing arrears' - Students with arrears\n\n"
-            "👤 **Student Search:**\n"
-            "• 'John Smith' - Search by name\n"
-            "• 'CS001' - Search by roll number\n"
-            "• 'john@email.com' - Search by email\n\n"
-            "🏢 **Department Filter:**\n"
-            "• 'students in computer science'\n"
-            "• 'MCA batch 2023'\n\n"
-            "Type 'help' for more options!"
-        )
+        # If no specific match, try general AI response
+        ai_response = self._generate_ai_response(corrected_query)
+        return f"🤖 AI Response: {ai_response}\n\n💡 If this is about student data, try queries like 'summary', 'top 5 ug cgpa', or search by name."
 
 
 def main():
