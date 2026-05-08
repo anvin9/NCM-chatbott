@@ -68,8 +68,10 @@ def chat():
             )
         return jsonify({"response": str(bot_response), "charts": [], "studentCard": None})
     except Exception as e:
+        import traceback
         print(f"[ERROR] Processing message: {e}")
-        return jsonify({"response": "Something went wrong while processing your message."}), 500
+        traceback.print_exc()
+        return jsonify({"error": str(e), "response": "Something went wrong while processing your message."}), 500
 
 @app.route("/api/history", methods=["GET"])
 def get_history():

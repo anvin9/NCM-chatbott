@@ -87,23 +87,31 @@ class NCM_Bot:
     def _correct_grammar(self, text):
         """Correct grammatical mistakes in the text using Gemini."""
         try:
+            if not text or len(text) < 3:
+                return text
             prompt = f"Correct any grammatical mistakes in the following text, but keep the meaning the same. If there are no mistakes, return the text as is: '{text}'"
             response = self.model.generate_content(prompt)
-            corrected = response.text.strip()
+            corrected = response.text.strip() if response.text else text
             return corrected if corrected else text
         except Exception as e:
+            import traceback
             print(f"[ERROR] Grammar correction failed: {e}")
+            traceback.print_exc()
             return text
 
     def _generate_ai_response(self, query):
         """Generate a general AI response for unmatched queries."""
         try:
+            if not query or len(query) < 3:
+                return "Please provide a more specific question."
             prompt = f"Answer the following question helpfully and concisely: {query}"
             response = self.model.generate_content(prompt)
-            return response.text.strip()
+            return response.text.strip() if response.text else "I couldn't generate a response for that query."
         except Exception as e:
+            import traceback
             print(f"[ERROR] AI response generation failed: {e}")
-            return "I'm sorry, I couldn't generate a response right now."
+            traceback.print_exc()
+            return "I'm currently unable to answer general questions. Please try asking about student data instead (e.g., 'summary', 'top 5 ug cgpa')"
 
     def _load_dataset(self):
         for dataset_path in DATASET_CANDIDATES:
@@ -486,12 +494,9 @@ class NCM_Bot:
         if self.df is None:
             return "I cannot access the student dataset right now. Please try again later."
 
-        # Correct grammatical mistakes in the query
-        corrected_query = self._correct_grammar(query)
-        if corrected_query != query:
-            print(f"[INFO] Corrected query: '{query}' -> '{corrected_query}'")
-
-        query_lower = corrected_query.lower().strip()
+        # Skip grammar correction to avoid API issues
+        # Just use the query as-is
+        query_lower = query.lower().strip()
         clean_q = query_lower.strip(" ?!.,;\n")
         clean_words = set(self._tokenize(clean_q))
 
@@ -553,9 +558,21 @@ class NCM_Bot:
         if student_row is not None:
             return self._format_student_details(student_row)
 
-        # If no specific match, try general AI response
-        ai_response = self._generate_ai_response(corrected_query)
-        return f"🤖 AI Response: {ai_response}\n\n💡 If this is about student data, try queries like 'summary', 'top 5 ug cgpa', or search by name."
+        # Fallback response with helpful suggestions
+        return (
+            "I couldn't find that information. Here are some examples:\n\n"
+            "📊 **Analytics:**\n"
+            "• 'summary' - Overview of all students\n"
+            "• 'top 5 ug cgpa' - Best performers\n"
+            "• 'lowest 3 standing arrears' - Students with arrears\n\n"
+            "👤 **Student Search:**\n"
+            "• 'John Smith' - Search by name\n"
+            "• 'CS001' - Search by roll number\n\n"
+            "🏢 **Department Filter:**\n"
+            "• 'students in computer science'\n"
+            "• 'batch 2023'\n\n"
+            "Type 'help' for more options!"
+        )
 
 
 def main():

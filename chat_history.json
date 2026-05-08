@@ -18,5 +18,15 @@
     "timestamp": "2026-05-08T14:02:56.129734",
     "user": "Akhilesh",
     "bot": "{'Name': 'M AKHILESH ', 'Roll Number': '25MCA029', 'Department': 'Computer Applications', 'Course': 'MCA', 'Batch': '2025', 'Gender': 'Male', 'Email': 'akhileshmanikandan73@gmail.com', 'Contact': '9946834037', 'UG CGPA': '64.47', 'PG CGPA': '0', '10th Percentage': '74.40', '12th Percentage': '65.60', 'Standing Arrears': '0', 'History of Arrears': '0'}"
+  },
+  {
+    "timestamp": "2026-05-08T14:53:47.830573",
+    "user": "hi",
+    "bot": "\ud83d\udc4b Hello! I am the NCM Student Assistant for Nehru College of Management. I can help you with student information, rankings, summaries, and analytics.\n\n\ud83e\udd16 **New AI Features:**\n\u2022 Automatic grammar correction for your queries\n\u2022 General AI assistance for any questions\n\u2022 Smart responses using Google's Gemini AI\n\u2022 Chat history: 'show history'\n\n\ud83d\udca1 **Quick Start:**\n\u2022 Search by student name or roll number\n\u2022 View rankings: 'top 5 ug cgpa'\n\u2022 Get summaries: 'summary'\n\u2022 Check arrears: 'students with arrears'\n\u2022 Filter by department: 'students in computer science'\n\u2022 Ask anything: 'Explain how AI works'\n\nType 'help' for more commands!"
+  },
+  {
+    "timestamp": "2026-05-08T14:53:55.591979",
+    "user": "anvin",
+    "bot": "{'Name': 'ANVINRAJ M R', 'Roll Number': '25MCA009', 'Department': 'Computer Applications', 'Course': 'MCA', 'Batch': '2025', 'Gender': 'Male', 'Email': 'anvinraj5@gmail.com', 'Contact': '8943360562', 'UG CGPA': '64', 'PG CGPA': '0', '10th Percentage': '61', '12th Percentage': '65', 'Standing Arrears': '0', 'History of Arrears': '0'}"
   }
 ]
