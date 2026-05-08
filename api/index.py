@@ -2,6 +2,8 @@ from flask import Flask, jsonify, render_template, request
 from flask_cors import CORS
 import sys
 import os
+import json
+from datetime import datetime
 
 # Add parent directory to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -15,9 +17,23 @@ app = Flask(__name__,
 # Enable CORS for all routes
 CORS(app)
 
+# Chat history file
+HISTORY_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'chat_history.json')
+
+# Load chat history
+if os.path.exists(HISTORY_FILE):
+    with open(HISTORY_FILE, 'r') as f:
+        chat_history = json.load(f)
+else:
+    chat_history = []
+
+def save_history():
+    with open(HISTORY_FILE, 'w') as f:
+        json.dump(chat_history, f, indent=2)
+
 # Initialize the bot once at startup
 print("[INFO] Starting NCM Web Application...")
-ncm_bot = NCM_Bot()
+ncm_bot = NCM_Bot(chat_history)
 
 @app.route("/")
 def home():
@@ -58,6 +74,17 @@ def chat():
 
         bot_response = ncm_bot.process_query(user_message.strip())
         
+        # Store in history
+        chat_history.append({
+            "timestamp": datetime.now().isoformat(),
+            "user": user_message.strip(),
+            "bot": str(bot_response)
+        })
+        # Keep only last 100 entries
+        if len(chat_history) > 100:
+            chat_history.pop(0)
+        save_history()
+        
         # Handle student details dict
         if isinstance(bot_response, dict) and "Name" in bot_response:
             return jsonify({
@@ -93,6 +120,11 @@ def chat():
             "charts": [],
             "studentCard": None
         }), 500
+
+@app.route("/api/history", methods=["GET"])
+def get_history():
+    """Return the chat history."""
+    return jsonify({"history": chat_history[-20:]})  # Last 20 entries
 
 # Rate limiting (simple in-memory implementation)
 rate_limit_store = {}
