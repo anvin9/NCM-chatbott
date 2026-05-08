@@ -281,13 +281,34 @@ class NCM_Bot:
 
     def _help_response(self):
         return (
-            "Try asking things like:\n"
-            "- 👤 show details for a student name or roll number\n"
-            "- 🥇 top 5 ug cgpa\n"
-            "- 📉 lowest 3 standing arrears\n"
-            "- 🏫 students in a department\n"
-            "- 📊 summary\n"
-            "- 🚨 list students with arrears"
+            "🤖 **NCM Student Assistant - Help Guide**\n\n"
+            "📚 **Available Commands:**\n\n"
+            "👤 **Student Search:**\n"
+            "• Search by name: 'John Smith'\n"
+            "• Search by roll number: 'CS001'\n"
+            "• Search by email: 'john@email.com'\n"
+            "• Search by phone: '9876543210'\n\n"
+            "📊 **Analytics & Rankings:**\n"
+            "• 'summary' - Complete overview\n"
+            "• 'top 5 ug cgpa' - Best performers\n"
+            "• 'lowest 3 standing arrears' - Students with arrears\n"
+            "• 'top 10 tenth percentage' - Academic rankings\n\n"
+            "🏢 **Department Filters:**\n"
+            "• 'students in computer science'\n"
+            "• 'MCA department'\n"
+            "• 'batch 2023 students'\n\n"
+            "💰 **Arrears Information:**\n"
+            "• 'students with arrears'\n"
+            "• 'list students with history of arrears'\n\n"
+            "⌨️ **Keyboard Shortcuts:**\n"
+            "• Ctrl+Enter - Send message\n"
+            "• Escape - Clear input\n\n"
+            "💡 **Tips:**\n"
+            "• Use partial names for fuzzy search\n"
+            "• Try different variations of queries\n"
+            "• Charts show visual rankings\n"
+            "• Student cards display complete details\n\n"
+            "❓ **Need Help?** Just ask me anything about students!"
         )
 
     def _summary_response(self):
@@ -424,42 +445,80 @@ class NCM_Bot:
         clean_q = query_lower.strip(" ?!.,;\n")
         clean_words = set(self._tokenize(clean_q))
 
+        # Enhanced greetings
         is_greeting = clean_q in ["who", "who are you", "who are u", "who r u", "what are you"]
         is_greeting = is_greeting or (clean_q.startswith(("hi", "hey", "hello")) and len(clean_q.split()) <= 2)
+        is_greeting = is_greeting or any(word in clean_words for word in ["greetings", "good morning", "good afternoon", "good evening"])
 
         if is_greeting:
             return (
-                "👋 Hello! I am the NCM Chatbot for Nehru College of Management. "
-                "I can help with student details, rankings, summaries, and arrears."
+                "👋 Hello! I am the NCM Student Assistant for Nehru College of Management. "
+                "I can help you with student information, rankings, summaries, and analytics.\n\n"
+                "💡 **Quick Start:**\n"
+                "• Search by student name or roll number\n"
+                "• View rankings: 'top 5 ug cgpa'\n"
+                "• Get summaries: 'summary'\n"
+                "• Check arrears: 'students with arrears'\n"
+                "• Filter by department: 'students in computer science'\n\n"
+                "Type 'help' for more commands!"
             )
 
-        if clean_words.intersection({"help", "commands", "examples"}):
+        # Enhanced help
+        if clean_words.intersection({"help", "commands", "examples", "what can you do"}):
             return self._help_response()
 
+        # Enhanced summary with more details
         if "summary" in clean_words or "overview" in clean_words or "total students" in query_lower or "how many students" in query_lower:
             return self._summary_response()
 
+        # Process ranking queries
         ranking_response = self._ranking_response(query_lower)
         if ranking_response:
             return ranking_response
 
+        # Process arrears queries
         if "arrears" in clean_words and clean_words.intersection({"who", "show", "list", "students"}):
             arrears_response = self._arrears_response(query_lower)
             if arrears_response:
                 return arrears_response
 
+        # Process department/course queries
         if clean_words.intersection({"department", "course", "batch", "students"}) or "students in" in query_lower:
             department_response = self._department_response(query_lower)
             if department_response:
                 return department_response
 
+        # Process student search
         student_row = self._find_student_row(query_lower)
         if student_row is not None:
             return self._format_student_details(student_row)
 
+        # Enhanced fallback responses
+        if len(query.split()) <= 2:
+            return (
+                f"I couldn't find any information for '{query}'. "
+                "Try searching by:\n"
+                "• Full name (e.g., 'John Smith')\n"
+                "• Roll number (e.g., 'CS001')\n"
+                "• Email address\n"
+                "• Phone number\n\n"
+                "Or try commands like 'summary', 'top 5 ug cgpa', or 'help'."
+            )
+
         return (
-            "I could not find a matching student or command. "
-            "Try 'help', a student name, 'summary', or 'top 5 ug cgpa'."
+            "I couldn't understand your query. Here are some examples:\n\n"
+            "📊 **Analytics:**\n"
+            "• 'summary' - Overview of all students\n"
+            "• 'top 5 ug cgpa' - Best performers\n"
+            "• 'lowest 3 standing arrears' - Students with arrears\n\n"
+            "👤 **Student Search:**\n"
+            "• 'John Smith' - Search by name\n"
+            "• 'CS001' - Search by roll number\n"
+            "• 'john@email.com' - Search by email\n\n"
+            "🏢 **Department Filter:**\n"
+            "• 'students in computer science'\n"
+            "• 'MCA batch 2023'\n\n"
+            "Type 'help' for more options!"
         )
 
 

@@ -148,6 +148,11 @@ function createChart(containerId, chartData) {
     });
 }
 
+// Professional features
+let isTyping = false;
+let messageHistory = [];
+let sessionStartTime = Date.now();
+
 // Send message to chatbot
 async function sendMessage() {
     const userInput = document.getElementById('user-input');
@@ -155,9 +160,19 @@ async function sendMessage() {
 
     if (!message) return;
 
+    // Rate limiting check
+    if (checkRateLimit()) {
+        showError('Please wait a moment before sending another message.');
+        return;
+    }
+
     // Add user message to chat
     addMessage(message, 'user');
+    messageHistory.push({type: 'user', message, timestamp: Date.now()});
     userInput.value = '';
+
+    // Show typing indicator
+    showTypingIndicator();
 
     try {
         const response = await fetch('/api/chat', {
@@ -165,19 +180,33 @@ async function sendMessage() {
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ message })
+            body: JSON.stringify({ message, sessionId: getSessionId() })
         });
 
+        hideTypingIndicator();
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
         const data = await response.json();
-        
+
+        // Handle different response types
+        if (data.error) {
+            showError(data.error);
+            return;
+        }
+
         // Handle student card first
         if (data.studentCard) {
             addStudentCard(data.studentCard);
+            messageHistory.push({type: 'studentCard', data: data.studentCard, timestamp: Date.now()});
         }
-        
+
         // Handle response text
         if (data.response) {
             addMessage(data.response, 'bot');
+            messageHistory.push({type: 'bot', message: data.response, timestamp: Date.now()});
         }
 
         // Handle charts
@@ -185,11 +214,20 @@ async function sendMessage() {
             for (let i = 0; i < data.charts.length; i++) {
                 const chartId = `chart-${Date.now()}-${i}`;
                 addChart(chartId, data.charts[i]);
+                messageHistory.push({type: 'chart', data: data.charts[i], timestamp: Date.now()});
             }
         }
+
+        // Show success feedback for certain queries
+        if (data.response && data.response.includes('found')) {
+            showSuccess('Information retrieved successfully!');
+        }
+
     } catch (error) {
+        hideTypingIndicator();
         console.error('Error:', error);
-        addMessage('Sorry, an error occurred while processing your message.', 'bot');
+        showError('Sorry, I encountered an error. Please try again.');
+        messageHistory.push({type: 'error', message: error.message, timestamp: Date.now()});
     }
 }
 
@@ -282,6 +320,93 @@ function addChart(chartId, chartData) {
         createChart(chartId, chartData);
     }, 100);
 }
+
+// Professional helper functions
+function showTypingIndicator() {
+    isTyping = true;
+    const indicator = document.querySelector('.typing-indicator') || createTypingIndicator();
+    indicator.style.display = 'block';
+}
+
+function hideTypingIndicator() {
+    isTyping = false;
+    const indicator = document.querySelector('.typing-indicator');
+    if (indicator) {
+        indicator.style.display = 'none';
+    }
+}
+
+function createTypingIndicator() {
+    const chatbox = document.getElementById('chatbox');
+    const indicator = document.createElement('div');
+    indicator.className = 'typing-indicator';
+    indicator.innerHTML = '<span class="loading"></span> NCM Bot is typing...';
+    chatbox.appendChild(indicator);
+    return indicator;
+}
+
+function showError(message) {
+    const chatbox = document.getElementById('chatbox');
+    const errorDiv = document.createElement('div');
+    errorDiv.className = 'error-message';
+    errorDiv.innerHTML = `❌ ${message}`;
+    chatbox.appendChild(errorDiv);
+    chatbox.scrollTop = chatbox.scrollHeight;
+
+    // Auto-hide after 5 seconds
+    setTimeout(() => {
+        if (errorDiv.parentNode) {
+            errorDiv.remove();
+        }
+    }, 5000);
+}
+
+function showSuccess(message) {
+    const chatbox = document.getElementById('chatbox');
+    const successDiv = document.createElement('div');
+    successDiv.className = 'success-message';
+    successDiv.innerHTML = `✅ ${message}`;
+    chatbox.appendChild(successDiv);
+    chatbox.scrollTop = chatbox.scrollHeight;
+
+    // Auto-hide after 3 seconds
+    setTimeout(() => {
+        if (successDiv.parentNode) {
+            successDiv.remove();
+        }
+    }, 3000);
+}
+
+function checkRateLimit() {
+    const now = Date.now();
+    const recentMessages = messageHistory.filter(msg =>
+        msg.timestamp > now - 1000 && msg.type === 'user'
+    );
+    return recentMessages.length >= 3; // Max 3 messages per second
+}
+
+function getSessionId() {
+    let sessionId = localStorage.getItem('ncm_session_id');
+    if (!sessionId) {
+        sessionId = 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        localStorage.setItem('ncm_session_id', sessionId);
+    }
+    return sessionId;
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+    // Ctrl/Cmd + Enter to send
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        sendMessage();
+    }
+
+    // Escape to clear input
+    if (e.key === 'Escape') {
+        document.getElementById('user-input').value = '';
+    }
+});
 
 // Form submission
 document.addEventListener('DOMContentLoaded', () => {

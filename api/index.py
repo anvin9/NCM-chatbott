@@ -27,20 +27,44 @@ def home():
 @app.route("/api/chat", methods=["POST"])
 def chat():
     """Handle incoming chat messages from the frontend."""
-    data = request.get_json(silent=True)
-    if not data or "message" not in data:
-        return jsonify({"response": "Please enter a message."}), 400
-
-    user_message = data["message"]
     try:
-        bot_response = ncm_bot.process_query(user_message)
+        data = request.get_json(silent=True)
+        if not data or "message" not in data:
+            return jsonify({
+                "error": "Please provide a message in the request body.",
+                "response": "",
+                "charts": [],
+                "studentCard": None
+            }), 400
+
+        user_message = data["message"]
+        if not user_message or not user_message.strip():
+            return jsonify({
+                "error": "Message cannot be empty.",
+                "response": "",
+                "charts": [],
+                "studentCard": None
+            }), 400
+
+        # Rate limiting check (basic implementation)
+        session_id = data.get("sessionId", "anonymous")
+        if check_rate_limit(session_id):
+            return jsonify({
+                "error": "Too many requests. Please wait a moment before sending another message.",
+                "response": "",
+                "charts": [],
+                "studentCard": None
+            }), 429
+
+        bot_response = ncm_bot.process_query(user_message.strip())
         
         # Handle student details dict
         if isinstance(bot_response, dict) and "Name" in bot_response:
             return jsonify({
                 "response": "",
                 "studentCard": bot_response,
-                "charts": []
+                "charts": [],
+                "sessionId": session_id
             })
         
         if isinstance(bot_response, dict):
@@ -48,12 +72,52 @@ def chat():
                 {
                     "response": str(bot_response.get("response", "")),
                     "charts": bot_response.get("charts", []),
+                    "studentCard": None,
+                    "sessionId": session_id
                 }
             )
-        return jsonify({"response": str(bot_response), "charts": [], "studentCard": None})
+        return jsonify({
+            "response": str(bot_response),
+            "charts": [],
+            "studentCard": None,
+            "sessionId": session_id
+        })
+        
     except Exception as e:
         print(f"[ERROR] Processing message: {e}")
-        return jsonify({"response": "Something went wrong while processing your message."}), 500
+        import traceback
+        traceback.print_exc()
+        return jsonify({
+            "error": "An internal server error occurred. Please try again later.",
+            "response": "",
+            "charts": [],
+            "studentCard": None
+        }), 500
+
+# Rate limiting (simple in-memory implementation)
+rate_limit_store = {}
+
+def check_rate_limit(session_id, max_requests=10, window_seconds=60):
+    """Simple rate limiting implementation"""
+    import time
+    now = time.time()
+    
+    if session_id not in rate_limit_store:
+        rate_limit_store[session_id] = []
+    
+    # Clean old requests
+    rate_limit_store[session_id] = [
+        req_time for req_time in rate_limit_store[session_id] 
+        if now - req_time < window_seconds
+    ]
+    
+    # Check if under limit
+    if len(rate_limit_store[session_id]) >= max_requests:
+        return True
+    
+    # Add current request
+    rate_limit_store[session_id].append(now)
+    return False
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
